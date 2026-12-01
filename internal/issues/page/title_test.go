@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/stjudewashere/seonaut/internal/issues/errors"
 	"github.com/stjudewashere/seonaut/internal/issues/page"
@@ -217,5 +218,19 @@ func TestMultipleTitleTagsIssues(t *testing.T) {
 
 	if reportsIssue == false {
 		t.Errorf("reportsIssue should be true")
+	}
+}
+
+// Multi-byte UTF-8 characters must be counted as characters, not bytes.
+func TestTitleLengthCountsCharacters(t *testing.T) {
+	// 57 characters in Polish, but 67 bytes in UTF-8.
+	title := "Mężny bądź, chroń pułk twój i sześć flag, a wygrasz bitwę"
+	if utf8.RuneCountInString(title) > 60 || len(title) <= 60 {
+		t.Fatalf("bad fixture: runes=%d bytes=%d", utf8.RuneCountInString(title), len(title))
+	}
+	pageReport := &models.PageReport{Crawled: true, MediaType: "text/html", StatusCode: 200, Title: title}
+	reporter := page.NewLongTitleReporter()
+	if reporter.Callback(pageReport, &html.Node{}, &http.Header{}) {
+		t.Errorf("title with %d characters reported as too long", utf8.RuneCountInString(title))
 	}
 }
